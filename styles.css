@@ -1,0 +1,14 @@
+body { background: #2c1a12; color: #f4e4bc; font-family: serif; text-align: center; padding: 20px; cursor: pointer; }
+.piano { display: flex; justify-content: center; margin: 40px; }
+.key { border: 2px solid #f4e4bc; width: 60px; height: 200px; margin: 2px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; font-weight: bold; position: relative; border-radius: 0 0 5px 5px; }
+.black { background: #1a100b; color: white; height: 120px; width: 40px; margin-left: -20px; margin-right: -20px; z-index: 2; border-color: #555; }
+.active { background: #d4a373 !important; color: #2c1a12; box-shadow: inset 0 5px 10px rgba(0,0,0,0.5); }
+#bellows-meter { width: 400px; height: 12px; border: 1px solid #f4e4bc; margin: 20px auto; border-radius: 10px; overflow: hidden; }
+#fill { width: 0%; height: 100%; background: #d4a373; transition: width 0.05s linear; }
+#status-tip { font-style: italic; font-size: 0.9em; color: #8a7a6a; }
+
+
+#controls {
+border: 1rem #dedede solid;
+padding: 2rem;
+}

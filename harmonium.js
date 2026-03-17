@@ -1,47 +1,39 @@
-(function() {
-    if ("content" in document.createElement("template")) {
-
-    }
-
-    const opts = {
-        oscs: [
-            {
-                voice: "triangle",
-                tune: 1.5
-            },
-            {
-                voice: "sine",
-                tune: 1.25
-            },
-            {
-                voice: "sine",
-                tune: 1
-            },
-            {
-                voice: "square",
-                tune: 0.5
-            }
-        ],
-        scale: {
-            western: {
-                'a':261.63, 'w':277.18, 's':293.66, 'e':311.13, 'd':329.63, 'f':349.23, 't':369.99, 'g':392.00, 'y':415.30, 'h':440.00, 'u':466.16, 'j':493.88, 'k':523.25
-            }
-        },
-        bellows_decay: 0.75,
-        angle_factor: 0.3,
-    };
+(function(opts, createReverbFromURL) {
 
     let audioCtx, masterGain, bellows = 0, lastAngle = 0;
     let activeOscs = {};
+    let oscs = [];
+    function easeOutQuart(x) {
+       return 1 - Math.pow(1 - x, 4);
+    }
 
     // Automatic initialization on first interaction
     const initAudio = () => {
         if (audioCtx) return;
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        reverbjs.extend(audioCtx);
         masterGain = audioCtx.createGain();
         masterGain.gain.value = 0;
         masterGain.connect(audioCtx.destination);
         document.getElementById('status-tip').innerText = "Audio Active - Ready to play";
+
+        const g = audioCtx.createGain();
+        g.gain.value = 0.25;                 
+        g.connect(masterGain);
+
+        // Load impulse response from URL
+        const reverbNode = audioCtx.createReverbFromUrl('http://reverbjs.org/Library/InsidePiano.m4a', () => {
+            reverbNode.connect(audioCtx.destination);
+        });
+        opts.oscs.forEach( (def, index) => {     
+            let inst = audioCtx.createOscillator();
+            console.log(inst);
+            inst.type = def.voice;
+            inst.connect(g);
+            inst.start();
+            oscs[index] = inst;
+        });
+
     };
 
     window.addEventListener('mousedown', initAudio);
@@ -58,7 +50,7 @@
             if (change > 0) {
                 bellows = bellows + (change); 
             } else {
-                bellows *= opts.bellows_decay; 
+                bellows = easeOutQuart( bellows ); 
             }
         }
         lastAngle = angle;
@@ -70,27 +62,19 @@
         if (masterGain) masterGain.gain.setTargetAtTime(bellows, audioCtx.currentTime, 1);
         requestAnimationFrame(step);
     };
-    requestAnimationFrame(step)
+    requestAnimationFrame(step);
 
     window.onkeydown = (e) => {
         const key = e.key.toLowerCase();
         if (opts.scale.western[key] && !activeOscs[key] && audioCtx) {
 
-            let oscs = [];
-            const g = audioCtx.createGain();
-            g.gain.value = 0.25;                 
-            g.connect(masterGain);
             
-            opts.oscs.forEach( (def, index)=> {                    
-                let inst = opts.oscs[index].instance = audioCtx.createOscillator();
-                inst.type = def.voice;
-                inst.frequency.value = opts.scale.western[key] * def.tune;
-                inst.connect(g);
-                inst.start();
-                oscs.push(inst);
+            oscs.forEach( (osc, index) => {     
+                osc.frequency.value = opts.scale.western[key] * opts.oscs[index].tune;
             });
 
-            activeOscs[key] = {oscs: oscs, gain: g};
+            activeOscs[key] = {oscs: oscs};
+
             const el = document.getElementById(`key-${key}`).classList.add('active');
         }
     };
@@ -98,10 +82,9 @@
     window.onkeyup = (e) => {
         const key = e.key.toLowerCase();
         if (activeOscs[key]) {
-            activeOscs[key].oscs.forEach(o => o.stop());
             delete activeOscs[key];
             const el = document.getElementById(`key-${key}`);
             if(el) el.classList.remove('active');
         }
     };
-})();
+})(opts);
