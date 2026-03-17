@@ -6,7 +6,7 @@ from pybooklid import LidSensor
 async def handler(websocket):
     print("\nWeb App connected!")
     with LidSensor() as sensor:
-        for angle in sensor.monitor(interval=0.05):
+        for angle in sensor.monitor(interval=0.0016):
             print(f"\rCurrent Lid Angle: {angle:.2f}°   ", end="", flush=True)
             
             try:

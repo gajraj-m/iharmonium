@@ -35,9 +35,37 @@
         <div id="key-j" class="key">B</div>
         <div id="key-k" class="key">C</div>
     </div>
-
     <script>
-        const notes = {'a':261.63, 'w':277.18, 's':293.66, 'e':311.13, 'd':329.63, 'f':349.23, 't':369.99, 'g':392.00, 'y':415.30, 'h':440.00, 'u':466.16, 'j':493.88, 'k':523.25};
+        const opts = {
+            oscs: [
+                {
+                    voice: "triangle",
+                    tune: 1.5
+                },
+                {
+                    voice: "sine",
+                    tune: 1.25
+                },
+                {
+                    voice: "sine",
+                    tune: 1
+                },
+                {
+                    voice: "square",
+                    tune: 0.5
+                }
+            ],
+            scale: {
+                western: {
+                    'a':261.63, 'w':277.18, 's':293.66, 'e':311.13, 'd':329.63, 'f':349.23, 't':369.99, 'g':392.00, 'y':415.30, 'h':440.00, 'u':466.16, 'j':493.88, 'k':523.25
+                }
+            },
+            bellows_decay: 0.75,
+            angle_factor: 0.3,
+        };
+
+        let bellows_decay = 0.75;
+        let angle_factor = 0.3;
         let audioCtx, masterGain, bellows = 0, lastAngle = 0;
         let activeOscs = {};
 
@@ -54,7 +82,6 @@
         window.addEventListener('mousedown', initAudio);
         window.addEventListener('keydown', initAudio);
 
-        // Connect to Python Bridge
         const socket = new WebSocket('ws://localhost:8765');
         socket.onmessage = (event) => {
             const data = JSON.parse(event.data);
@@ -62,43 +89,44 @@
             document.getElementById('angle-display').innerText = `Lid Angle: ${angle.toFixed(1)}°`;
             
             if (lastAngle !== 0) {
-                let change = lastAngle - angle; 
-                if (change > 0.05) {
-                    bellows = Math.min(1.0, bellows + (change * 1.5)); 
+                let change = (lastAngle - angle) * opts.angle_factor; 
+                if (change > 0) {
+                    bellows = bellows + (change); 
                 } else {
-                    bellows *= 0.98; 
+                    bellows *= opts.bellows_decay; 
                 }
             }
             lastAngle = angle;
         };
 
-        // Natural air decay
-        setInterval(() => {
-            bellows *= 0.95; 
+        const step = (ts) => {
+            bellows *= opts.bellows_decay; 
             document.getElementById('fill').style.width = (bellows * 100) + "%";
-            if (masterGain) masterGain.gain.setTargetAtTime(bellows, audioCtx.currentTime, 0.05);
-        }, 50);
+            if (masterGain) masterGain.gain.setTargetAtTime(bellows, audioCtx.currentTime, 1);
+            requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step)
 
         window.onkeydown = (e) => {
             const key = e.key.toLowerCase();
-            if (notes[key] && !activeOscs[key] && audioCtx) {
-                const osc1 = audioCtx.createOscillator();
-                const osc2 = audioCtx.createOscillator();
-                osc1.type = 'sawtooth';
-                osc2.type = 'square';
-                osc1.frequency.value = notes[key];
-                osc2.frequency.value = notes[key] + 1.5; // Harmonic richness
-                
+            if (opts.scale.western[key] && !activeOscs[key] && audioCtx) {
+
+                let oscs = [];
                 const g = audioCtx.createGain();
-                g.gain.value = 0.25; 
-                
-                osc1.connect(g); osc2.connect(g);
+                g.gain.value = 0.25;                 
                 g.connect(masterGain);
                 
-                osc1.start(); osc2.start();
-                activeOscs[key] = {oscs: [osc1, osc2], gain: g};
-                const el = document.getElementById(`key-${key}`);
-                if(el) el.classList.add('active');
+                opts.oscs.forEach( (def, index)=> {                    
+                    let inst = opts.oscs[index].instance = audioCtx.createOscillator();
+                    inst.type = def.voice;
+                    inst.frequency.value = opts.scale.western[key] * def.tune;
+                    inst.connect(g);
+                    inst.start();
+                    oscs.push(inst);
+                });
+
+                activeOscs[key] = {oscs: oscs, gain: g};
+                const el = document.getElementById(`key-${key}`).classList.add('active');
             }
         };
 
